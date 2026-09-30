@@ -1,0 +1,12 @@
+name = "feedback-screenshots"
+main = "src/index.js"
+compatibility_date = "2026-09-30"
+workers_dev = false
+routes = [{ pattern = "cdn.raunaqgupta.com/feedback/*", zone_name = "raunaqgupta.com" }]
+
+[vars]
+PUBLIC_URL = "https://cdn.raunaqgupta.com/feedback"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "feedback"
