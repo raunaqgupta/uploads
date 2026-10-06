@@ -53,7 +53,7 @@ To revoke a key, delete its secret: `npx wrangler secret delete KEY_SPECK -c <co
 
 ## Instances
 
-An instance's config is a `wrangler.toml` kept in its own private repo; [`wrangler.example.toml`](wrangler.example.toml) shows the shape. The code reads only the R2 binding `BUCKET`, the variable `PUBLIC_URL` and the `KEY_*` secrets. Routes aren't bindings, so the config's two routes have to match `PUBLIC_URL`: `<host>/<path>` takes uploads and `<host>/<path>/*` serves files.
+An instance's config is a `wrangler.toml` kept in its own private repo; [`wrangler.example.toml`](wrangler.example.toml) shows the shape. The code reads only the R2 binding `BUCKET`, the variable `PUBLIC_URL` and the `KEY_*` secrets. Routes aren't bindings, so the config's route has to match `PUBLIC_URL`: `<host>/<path>*`. It needs the trailing `*`, because a route without one doesn't match a URL with a query string, and uploads would go past the Worker.
 
 To deploy, clone this repo and the instance's repo side by side (the config's `main` is `../uploads/src/index.js`), then from the instance's repo:
 

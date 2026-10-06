@@ -7,11 +7,9 @@ main = "../uploads/src/index.js"
 compatibility_date = "2026-09-30"
 workers_dev = false
 
-# Both routes are needed: the first takes uploads (POST <PUBLIC_URL>), the second serves and deletes files.
-routes = [
-  { pattern = "<host>/<path>", zone_name = "<zone>" },
-  { pattern = "<host>/<path>/*", zone_name = "<zone>" },
-]
+# One route with a trailing * covers uploads (POST <PUBLIC_URL>?source=...) and files (<PUBLIC_URL>/...).
+# A route without a trailing * doesn't match a URL with a query string, so uploads would miss the Worker.
+routes = [{ pattern = "<host>/<path>*", zone_name = "<zone>" }]
 
 [vars]
 PUBLIC_URL = "https://<host>/<path>"
