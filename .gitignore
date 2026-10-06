@@ -1,2 +1,5 @@
 node_modules/
 .wrangler/
+# Each instance keeps its config in its own repo; see wrangler.example.toml.
+wrangler.toml
+.dev.vars

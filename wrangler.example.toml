@@ -1,0 +1,23 @@
+# An instance's config. Keep the real one outside this repo (each instance has its own private repo) and deploy with
+#   npx wrangler deploy -c <path to the instance's wrangler.toml>
+# Paths in a config resolve from the config's directory, so `main` points at this repo's src/index.js.
+
+name = "<worker name>"
+main = "../uploads/src/index.js"
+compatibility_date = "2026-09-30"
+workers_dev = false
+
+# One route with a trailing * covers uploads (POST <PUBLIC_URL>?source=...) and files (<PUBLIC_URL>/...).
+# A route without a trailing * doesn't match a URL with a query string, so uploads would miss the Worker.
+routes = [{ pattern = "<host>/<path>*", zone_name = "<zone>" }]
+
+[vars]
+PUBLIC_URL = "https://<host>/<path>"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "<bucket name>"
+
+# Keys are secrets, one per caller, set with
+#   npx wrangler secret put KEY_<CALLER> -c <config>
+# Their value is "<sha256 of the key, hex> <source prefix> [<source prefix> ...]"; "*" covers every source.
