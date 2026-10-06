@@ -67,7 +67,12 @@ npx wrangler deploy -c wrangler.toml
 
 ## Claude sessions
 
-Claude cloud sessions upload with the key `KEY_CLAUDE` (sources `*`), set in the cloud environment as `UPLOAD_KEY`. [`claude/setup.sh`](claude/setup.sh) installs the `upload-image` skill, which tells a session to take a screenshot with Playwright, upload it, and put its URL in the issue or PR. Paste it into the environment's setup script. If the environment's network access is limited, add `cdn.raunaqgupta.com` to its allowed domains.
+Claude sessions use the [upload-image plugin](https://github.com/raunaqgupta/ai-harness/tree/main/plugins/upload-image) from raunaqgupta/ai-harness. Its skill tells a session to take a screenshot with Playwright, upload it, and put its URL in the issue or PR. For the GitHub instance, the cloud environment needs:
+
+- `UPLOAD_URL=https://cdn.raunaqgupta.com/github`;
+- `UPLOAD_KEY`, the key behind `KEY_CLAUDE` (sources `*`);
+- in its setup script, `claude plugin marketplace add raunaqgupta/ai-harness` and `claude plugin install upload-image@ai-harness`;
+- if its network access is limited, `cdn.raunaqgupta.com` in its allowed domains.
 
 ## Developing
 
