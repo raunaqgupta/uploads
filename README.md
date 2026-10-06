@@ -65,6 +65,10 @@ npx wrangler deploy -c wrangler.toml
 | --- | --- | --- | --- |
 | GitHub | [raunaqgupta/uploads-github](https://github.com/raunaqgupta/uploads-github) (private) | `uploads-github` | `https://cdn.raunaqgupta.com/github` |
 
+## Claude sessions
+
+Claude cloud sessions upload with the key `KEY_CLAUDE` (sources `*`), set in the cloud environment as `UPLOAD_KEY`. [`claude/setup.sh`](claude/setup.sh) installs the `upload-image` skill, which tells a session to take a screenshot with Playwright, upload it, and put its URL in the issue or PR. Paste it into the environment's setup script. If the environment's network access is limited, add `cdn.raunaqgupta.com` to its allowed domains.
+
 ## Developing
 
 Put a `wrangler.toml` and a `.dev.vars` with `KEY_*` values in a scratch directory, then run `npx wrangler dev -c <that wrangler.toml>`. R2 is simulated locally.
