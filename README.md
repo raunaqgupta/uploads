@@ -1,26 +1,70 @@
-# feedback-screenshots
+# uploads
 
-A Cloudflare Worker that stores the screenshots apps send with user feedback, and serves them so a feedback issue can show them.
+A Cloudflare Worker that stores images in a private R2 bucket and serves them at public URLs that can't be guessed. Products use it for feedback screenshots, and Claude sessions use it for images in GitHub issues and PRs.
 
-- **Storing:** an app's Worker or Pages Function binds this Worker as a service and calls `store(png)` with the PNG's bytes (a `Uint8Array` or `ArrayBuffer`, at most 5 MB). It returns the screenshot's URL, for example `https://cdn.raunaqgupta.com/feedback/2026-09-30-<uuid>.png`. This is an RPC method, so only Workers bound to this one can call it; it isn't reachable over HTTP.
-- **Serving:** `GET https://cdn.raunaqgupta.com/feedback/<name>.png` returns it from the private R2 bucket `feedback`. `cdn.raunaqgupta.com` is another bucket's custom domain; this Worker's route on `cdn.raunaqgupta.com/feedback/*` takes those paths over. Names are the date and a random UUID, so they can't be guessed or listed.
+This repo is only the code. Each deployment is an instance with its own Worker, bucket, URL and keys, configured in its own private repo (see [Instances](#instances)).
 
-## Using it from an app
+## API
 
-In the app's Cloudflare settings, add a service binding (Pages: Settings → Bindings → Service binding) to the Worker `feedback-screenshots`, for example as `FEEDBACK_SCREENSHOTS`. Then:
+`<PUBLIC_URL>` is the instance's base URL, such as `https://cdn.raunaqgupta.com/github`.
 
-```js
-const url = await env.FEEDBACK_SCREENSHOTS.store(pngBytes);
-```
+- **Upload over HTTP**, for callers outside Cloudflare:
 
-Used by [court-rules](https://github.com/raunaqgupta/court-rules) (`code/functions/api/feedback.js`).
+  ```sh
+  curl -X POST "<PUBLIC_URL>?source=<source>" \
+    -H "Authorization: Bearer $UPLOAD_KEY" \
+    -H "Content-Type: image/png" \
+    --data-binary @screenshot.png
+  ```
 
-## Configuration
+  Returns `201 {"url": "<PUBLIC_URL>/<source>/<date>-<uuid>.png"}`.
+- **Upload through a service binding**, for Workers and Pages Functions: bind the instance's Worker (Pages: Settings → Bindings → Service binding), for example as `UPLOADS`, then
 
-`wrangler.toml`: the R2 bucket bound as `BUCKET`, `PUBLIC_URL` (where screenshots are served, without a trailing slash) and the route that matches it.
+  ```js
+  const url = await env.UPLOADS.store(bytes, { source: "raunaqgupta/court-rules", contentType: "image/png" });
+  ```
 
-## Deploying
+  `bytes` is a `Uint8Array` or `ArrayBuffer`. This is RPC, so it needs no key, and only Workers bound to the instance can call it. It throws if anything is wrong.
+- **Delete:** `DELETE <url>` with a key that covers the URL's source. Returns `204`. GitHub's image proxy may keep showing a deleted image for a while.
+- **Serve:** `GET`/`HEAD <url>`. Public, cached for a year.
+
+Rules:
+
+- **Types:** PNG, JPEG, GIF and WebP. The `Content-Type` has to match the file's first bytes. No SVG.
+- **Size:** at most 10 MB.
+- **Source:** 1 to 5 segments of letters, digits, `.`, `_` or `-`, joined by `/`. On the GitHub instance it's the repo, `<owner>/<repo>`.
+- **Names:** `<source>/<date>-<uuid>.<ext>`, made by the Worker, so callers can't choose, guess or overwrite them. Anyone with a URL can see the image.
+
+Errors are JSON, `{"error": "..."}`: `400` bad source, `401` missing or unknown key, `403` the key doesn't cover the source, `404`, `405`, `413` too big, `415` wrong or mismatched type.
+
+## Keys
+
+Each caller has its own key. Browsers never get one; a product's backend uploads.
+
+The Worker stores only the key's SHA-256, as a secret named `KEY_<CALLER>`. Its value is the hash, then the source prefixes the key may use, separated by spaces. A prefix covers that source and every source under it; `*` covers all.
 
 ```sh
-npx wrangler deploy
+KEY=$(openssl rand -hex 32)                     # give this to the caller
+printf %s "$KEY" | sha256sum                    # <hash>
+npx wrangler secret put KEY_SPECK -c <config>   # value: "<hash> raunaqgupta/speck"
 ```
+
+To revoke a key, delete its secret: `npx wrangler secret delete KEY_SPECK -c <config>`.
+
+## Instances
+
+An instance's config is a `wrangler.toml` kept in its own private repo; [`wrangler.example.toml`](wrangler.example.toml) shows the shape. The code reads only the R2 binding `BUCKET`, the variable `PUBLIC_URL` and the `KEY_*` secrets. Routes aren't bindings, so the config's two routes have to match `PUBLIC_URL`: `<host>/<path>` takes uploads and `<host>/<path>/*` serves files.
+
+To deploy, clone this repo and the instance's repo side by side (the config's `main` is `../uploads/src/index.js`), then from the instance's repo:
+
+```sh
+npx wrangler deploy -c wrangler.toml
+```
+
+| Instance | Config | Worker and bucket | `PUBLIC_URL` |
+| --- | --- | --- | --- |
+| GitHub | [raunaqgupta/uploads-github](https://github.com/raunaqgupta/uploads-github) (private) | `uploads-github` | `https://cdn.raunaqgupta.com/github` |
+
+## Developing
+
+Put a `wrangler.toml` and a `.dev.vars` with `KEY_*` values in a scratch directory, then run `npx wrangler dev -c <that wrangler.toml>`. R2 is simulated locally.
